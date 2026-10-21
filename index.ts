@@ -550,6 +550,8 @@ tfoot .lbl{text-align:left;font-weight:600;color:var(--soft);font-size:12.5px}
 .alerta b{color:var(--down)}
 .alerta ul{margin:7px 0 0;padding-left:19px}
 .alerta li{margin:2px 0}
+.alerta .otra{margin:11px 0 0;padding-top:9px;border-top:1px solid var(--down)}
+.alerta .prim{margin:0}
 .curva{background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:16px 14px;overflow-x:auto}
 .curva svg{display:block}
 .sym{cursor:pointer;border-bottom:1px dotted var(--soft)}
@@ -925,6 +927,8 @@ function pfVistaAplica(){
 }
 
 var PF_TOL = 1;
+// a partir de esta perdida un activo se marca aunque tenga una sola compra
+var PF_HONDO = -0.10;
 function pfMsg(t){ $("pf-msg").textContent = t || ""; }
 function pfUsd(n){ if (n == null || !isFinite(n)) return "—"; return (n<0?"-$":"$") + Math.abs(n).toLocaleString("es-MX",{minimumFractionDigits:2,maximumFractionDigits:2}); }
 function pfSign(n){ return n == null || !isFinite(n) ? '<span class="muted">—</span>' : '<span class="chg ' + (n>=0?"up":"down") + '">' + (n>0?"+":"") + pfUsd(n).replace("-","−") + '</span>'; }
@@ -1257,22 +1261,48 @@ function pfAlerta(ab){
     var g = by[r.s] || (by[r.s] = { s:r.s, n:0, inv:0, pnl:0, q:0 });
     g.n++; g.inv += r.inversion; g.q += r.cantidad; g.pnl += r.cantidad * p - r.inversion;
   });
-  var malos = Object.keys(by).map(function(k){ return by[k]; })
-    .filter(function(g){ return g.n > 1 && g.pnl < 0; })
+  var todos = Object.keys(by).map(function(k){ return by[k]; });
+
+  // promediando a la baja: varias compras del mismo activo y el conjunto en rojo
+  var malos = todos.filter(function(g){ return g.n > 1 && g.pnl < 0; })
     .sort(function(a,b){ return a.pnl - b.pnl; });
+  var yaEsta = {};
+  malos.forEach(function(g){ yaEsta[g.s] = 1; });
 
-  if (!malos.length){ $("pf-alerta").innerHTML = ""; return; }
+  // perdida fuerte: cualquier activo, aunque sea una sola compra
+  var hondas = todos.filter(function(g){
+      return !yaEsta[g.s] && g.inv > 0 && g.pnl / g.inv <= PF_HONDO;
+    }).sort(function(a,b){ return a.pnl - b.pnl; });
 
-  var exp = malos.reduce(function(a,g){ return a + g.inv; }, 0);
-  var rojo = malos.reduce(function(a,g){ return a + g.pnl; }, 0);
-  $("pf-alerta").innerHTML = '<div class="alerta"><b>Estas promediando a la baja en ' + malos.length +
-    (malos.length === 1 ? " activo" : " activos") + '.</b> Son ' + pfUsd(exp) +
-    ' comprometidos con ' + pfUsd(rojo).replace("-","−") + ' en contra. Cada compra nueva aqui baja tu promedio, pero tambien sube lo que arriesgas en una sola idea.' +
-    '<ul>' + malos.map(function(g){
-      return '<li><b>' + esc(g.s) + '</b> — ' + g.n + ' compras, ' + pfUsd(g.inv) +
+  if (!malos.length && !hondas.length){ $("pf-alerta").innerHTML = ""; return; }
+
+  var lista = function(gs){
+    return '<ul>' + gs.map(function(g){
+      return '<li><b>' + esc(g.s) + '</b> — ' + g.n + (g.n === 1 ? " compra, " : " compras, ") + pfUsd(g.inv) +
         ' invertidos, promedio ' + fmtPrice(g.inv / g.q) + ', ' +
         pfSign(g.pnl) + ' ' + fmtPct(g.pnl / g.inv) + '</li>';
-    }).join("") + '</ul></div>';
+    }).join("") + '</ul>';
+  };
+
+  var html = "";
+  if (malos.length){
+    var exp = malos.reduce(function(a,g){ return a + g.inv; }, 0);
+    var rojo = malos.reduce(function(a,g){ return a + g.pnl; }, 0);
+    html += '<b>Estas promediando a la baja en ' + malos.length +
+      (malos.length === 1 ? " activo" : " activos") + '.</b> Son ' + pfUsd(exp) +
+      ' comprometidos con ' + pfUsd(rojo).replace("-","−") +
+      ' en contra. Cada compra nueva aqui baja tu promedio, pero tambien sube lo que arriesgas en una sola idea.' +
+      lista(malos);
+  }
+  if (hondas.length){
+    var rojoH = hondas.reduce(function(a,g){ return a + g.pnl; }, 0);
+    html += (malos.length ? '<p class="otra">' : '<p class="prim">') +
+      '<b>' + (malos.length ? "Ademas, " : "") + hondas.length +
+      (hondas.length === 1 ? " activo pierde " : " activos pierden ") + "mas del " +
+      Math.round(-PF_HONDO * 100) + '%</b>, ' + pfUsd(rojoH).replace("-","−") + ' en contra.</p>' +
+      lista(hondas);
+  }
+  $("pf-alerta").innerHTML = '<div class="alerta">' + html + '</div>';
 }
 
 function pfCurva(){
