@@ -834,7 +834,7 @@ tfoot .lbl{text-align:left;font-weight:600;color:var(--soft);font-size:12.5px}
 
       <section class="psec">
         <h2>Posiciones cerradas</h2>
-        <p class="rsub">Ordenadas de mayor a menor ganancia. "Mercado vs. tu venta" compara el precio actual del mercado contra el precio al que vendiste: en verde si el mercado retrocedio (vendiste bien), en rojo si siguio subiendo sin ti.</p>
+        <p class="rsub">Ordenadas de la venta mas reciente a la mas antigua. "Mercado vs. tu venta" compara el precio actual del mercado contra el precio al que vendiste: en verde si el mercado retrocedio (vendiste bien), en rojo si siguio subiendo sin ti.</p>
         <div class="tablebox ptable cerradas compacta fuerte">
           <table>
             <thead><tr id="pf-th-ce">
@@ -913,7 +913,7 @@ function fmtPct(p){
 function fmtDate(iso){ try { return new Date(iso + "T12:00:00").toLocaleDateString("es-MX",{day:"numeric",month:"short",year:"numeric"}); } catch(e){ return iso || ""; } }
 
 var pf = { auth:false, pos:[], mov:[], px:{}, edit:null, medit:null, loading:false, pxForm:null, pxTimer:null, graf:null, grafTipo:"cripto", gtf:"1d", velas:null, sig:{},
-  ordAb:{k:"pct",dir:-1}, ordCe:{k:"pnl",dir:-1}, filtro:"all", agrupar:false, snap:[], vista:"tarjetas" };
+  ordAb:{k:"pct",dir:-1}, ordCe:{k:"fecha",dir:-1}, filtro:"all", agrupar:false, snap:[], vista:"tarjetas" };
 
 try { var vg = localStorage.getItem("pf-vista"); if (vg === "tabla" || vg === "tarjetas") pf.vista = vg; } catch(e){}
 
