@@ -23,6 +23,19 @@ Un solo archivo (`index.ts`) que corre con Bun y se sirve en Railway.
 - **Precios:** CoinGecko para cripto (CoinPaprika de respaldo) y Yahoo Finance
   para acciones. Velas de Binance, con MEXC y Yahoo de respaldo.
 
+## Plan, grupos y pesos
+
+- **Plan por posicion:** campos opcionales `plazo` (corto/mediano/largo),
+  `objetivo`, `invalidacion` y `cat` en cada posicion. `portClean` descarta lo
+  que no conoce: si agregas un campo, agregalo ahi tambien.
+- **Categorias:** salen de `PF_GRANDES` y `PF_MEMES`; el boton Plan permite
+  cambiarla por activo (`cat`).
+- **Peso:** a valor de mercado y contra todo el portafolio. El ambar de 18% mira
+  el activo completo, aunque la vista no este agrupada.
+- **Volver atras:** la etiqueta `version-anterior-2026-12-22` es lo que estaba en
+  vivo antes de esto. Con el codigo viejo las posiciones se leen igual, pero al
+  guardar cualquier cambio se pierden los campos del plan.
+
 ## Variables de entorno
 
 | Variable | Para que sirve |

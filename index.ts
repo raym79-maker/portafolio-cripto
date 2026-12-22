@@ -160,6 +160,9 @@ function portCleanMov(rows: any[]): any[] {
   }).filter((r: any) => r.monto > 0);
 }
 
+const PLAZOS = ["corto", "mediano", "largo"];
+const CATEGORIAS = ["btc", "grandes", "otras", "memes", "acciones"];
+
 function portClean(rows: any[]): any[] {
   const num = (x: any) => { const n = Number(x); return isFinite(n) ? n : 0; };
   return rows.slice(0, 500).map((r: any, i: number) => {
@@ -173,6 +176,11 @@ function portClean(rows: any[]): any[] {
       estado: cerrada ? "cerrada" : "abierta",
       nota: String(r.nota || "").slice(0, 120),
     };
+    // plan de la posicion: todo opcional, solo se guarda lo que venga con valor
+    if (PLAZOS.includes(r.plazo)) o.plazo = r.plazo;
+    if (num(r.objetivo) > 0) o.objetivo = num(r.objetivo);
+    if (num(r.invalidacion) > 0) o.invalidacion = num(r.invalidacion);
+    if (CATEGORIAS.includes(r.cat)) o.cat = r.cat;
     if (cerrada) { o.cierre = num(r.cierre); o.fechaCierre = String(r.fechaCierre || o.fecha).slice(0, 10); }
     return o;
   }).filter((r: any) => r.s && r.cantidad > 0);
@@ -705,6 +713,77 @@ tfoot .lbl{text-align:left;font-weight:600;color:var(--soft);font-size:12.5px}
   .ptable.fuerte.tabla tbody tr.pos{background:var(--posbg2)}
   .ptable.fuerte.tabla tbody tr.neg{background:var(--negbg2)}
 }
+/* ---------- grupos por categoria y plazo (tambien filtran) ---------- */
+.grupos{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:8px;margin:0 0 8px}
+.gch{display:block;width:100%;text-align:left;background:var(--panel);color:var(--ink);border:1px solid var(--rule);
+  border-radius:10px;padding:8px 12px;font-weight:400;font-variant-numeric:tabular-nums}
+.gch:hover{border-color:var(--soft)}
+.gch[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.gch .gn{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:600}
+.gch .bar{display:block;height:5px;border-radius:3px;background:var(--track);overflow:hidden;margin:6px 0 5px}
+.gch .bar i{display:block;height:100%;background:var(--soft);border-radius:3px}
+.gch small{display:flex;justify-content:space-between;gap:6px;font-size:11.5px;color:var(--soft)}
+.plazos{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12.5px;color:var(--soft);margin:0 0 12px}
+.plazos button{padding:3px 10px;font-size:12px;font-variant-numeric:tabular-nums}
+.plazos button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+/* ---------- plan por posicion ---------- */
+.plan{font-size:12px;font-weight:400;color:var(--soft);margin-top:3px;display:flex;flex-wrap:wrap;gap:2px 9px;
+  align-items:baseline;font-variant-numeric:tabular-nums}
+.plan b{color:var(--ink);font-weight:600}
+.plan .pz{background:var(--track);color:var(--ink);border-radius:999px;padding:0 7px;font-size:11px;font-weight:600}
+.plan .hit{color:var(--up);font-weight:700}
+.plan .rota{color:var(--down);font-weight:700}
+.nivel{border-radius:10px;padding:11px 15px;margin:0 0 10px;font-size:13.5px;border:1px solid var(--up);background:var(--upbg)}
+.nivel.rota{border-color:var(--down);background:var(--downbg)}
+.nivel ul{margin:5px 0 0;padding-left:19px}
+.peso.alto small{color:var(--ath);font-weight:700}
+/* ---------- compras dentro de un activo agrupado ---------- */
+.ptable.abiertas tbody tr.det{border-left:5px solid var(--rule);background:var(--panel);padding:4px 12px 8px}
+.ptable.abiertas tbody tr.det > td{display:block;text-align:left;white-space:normal;padding:0}
+.cmp{display:grid;grid-template-columns:minmax(150px,1.3fr) minmax(150px,1.4fr) minmax(110px,.9fr) auto;gap:2px 14px;
+  align-items:center;padding:7px 0;border-top:1px solid var(--rule);font-size:13px;font-variant-numeric:tabular-nums}
+.cmp:first-child{border-top:0}
+.cmp .plan{margin-top:1px}
+.cmp .cp{text-align:right}
+.cmp .pact{margin-top:0}
+@media (min-width: 761px){
+  .ptable.abiertas.compacta:not(.tabla) tbody{grid-auto-flow:row dense}
+  .ptable.abiertas.compacta:not(.tabla) tbody tr.exp{grid-column:1 / -1;border-bottom-left-radius:0;border-bottom-right-radius:0;margin-bottom:-9px}
+  .ptable.abiertas.compacta:not(.tabla) tbody tr.det{grid-column:1 / -1;display:block;padding:4px 14px 8px;
+    border-top:0;border-top-left-radius:0;border-top-right-radius:0;border-left:5px solid var(--rule)}
+  /* tabla: el scroll queda dentro de su caja y el activo siempre a la vista */
+  .ptable.tabla{overflow-x:auto}
+  .ptable.tabla td.cab,.ptable.tabla th:first-child{position:sticky;left:0;z-index:1;background:var(--panel)}
+  .ptable.tabla tbody tr.pos td.cab{background:var(--posbg)}
+  .ptable.tabla tbody tr.neg td.cab{background:var(--negbg)}
+  .ptable.fuerte.tabla tbody tr.pos td.cab{background:var(--posbg2)}
+  .ptable.fuerte.tabla tbody tr.neg td.cab{background:var(--negbg2)}
+  .ptable.abiertas.tabla tbody tr.det > td{display:table-cell;padding:2px 14px 8px;background:var(--panel)}
+  .ptable.tabla td.cab .plan{max-width:230px;white-space:normal}
+  .ptable.compacta.tabla tr:not(.det) > td{padding:8px 8px}
+}
+@media (min-width: 761px) and (max-width: 1240px){
+  /* ventana mediana: se esconde lo secundario para que PNL y % siempre quepan */
+  .ptable.tabla table{min-width:0}
+  .ptable.compacta.tabla tr:not(.det) > td{padding:8px 6px;font-size:12.5px}
+  .ptable.tabla .peso .bar{display:none}
+  .ptable.tabla th .sb{padding:10px 6px;font-size:12px;white-space:normal}
+  .ptable.abiertas.tabla tr:not(.det) > :nth-child(2),
+  .ptable.abiertas.tabla tr:not(.det) > :nth-child(4),
+  .ptable.cerradas.tabla tr > :nth-child(8){display:none}
+  .ptable.tabla td.cab .sg,.ptable.tabla td.cab .agr{margin-left:4px;padding:1px 5px}
+  .ptable.compacta.tabla tbody td.cab{white-space:normal;max-width:158px}
+  .ptable.compacta.tabla td.cab .sg,.ptable.compacta.tabla td.cab .agr{display:inline-block;margin-left:0;margin-right:4px}
+  .ptable.compacta.tabla td.cab .sym{margin-right:5px}
+  .ptable.tabla tr:not(.det) .pact{flex-direction:column;align-items:stretch;gap:3px}
+  .ptable.tabla .pact button{padding:2px 7px}
+}
+@media (max-width: 760px){
+  .grupos{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cmp{grid-template-columns:minmax(0,1fr) auto}
+  .cmp .pact{grid-column:1 / -1;justify-content:flex-start}
+  .cmp .cq{grid-row:2;grid-column:1 / -1}
+}
 </style>
 </head>
 <body>
@@ -749,7 +828,11 @@ tfoot .lbl{text-align:left;font-weight:600;color:var(--soft);font-size:12.5px}
           <div><label for="f-estado">Estado</label><select id="f-estado"><option value="abierta">Abierta</option><option value="cerrada">Cerrada</option></select></div>
           <div id="f-wrap-cierre" hidden><label for="f-cierre">Precio de venta</label><input id="f-cierre" type="number" step="any" inputmode="decimal"><div class="pxhint" id="f-pxv"></div></div>
           <div id="f-wrap-fcierre" hidden><label for="f-fcierre">Fecha de venta</label><input id="f-fcierre" type="date"></div>
+          <div><label for="f-plazo">Plazo (opcional)</label><select id="f-plazo"><option value="">Sin definir</option><option value="corto">Corto</option><option value="mediano">Mediano</option><option value="largo">Largo</option></select></div>
+          <div><label for="f-obj">Objetivo (opcional)</label><input id="f-obj" type="number" step="any" inputmode="decimal" placeholder="Precio"></div>
+          <div><label for="f-invalida">Invalidacion (opcional)</label><input id="f-invalida" type="number" step="any" inputmode="decimal" placeholder="Precio"></div>
         </div>
+        <p class="hint" id="f-planhint" hidden></p>
         <p class="hint">Escribe cantidad y precio de compra y la inversion se calcula sola. Si prefieres, escribe la inversion y se calcula la cantidad.</p>
         <div class="frow">
           <button id="f-guardar">Guardar</button>
@@ -788,19 +871,38 @@ tfoot .lbl{text-align:left;font-weight:600;color:var(--soft);font-size:12.5px}
         </div>
       </div>
 
+      <div class="form" id="pf-pform">
+        <p class="ctit" id="p-tit">Plan</p>
+        <div class="grid">
+          <div><label for="p-plazo">Plazo</label><select id="p-plazo"><option value="">Sin definir</option><option value="corto">Corto</option><option value="mediano">Mediano</option><option value="largo">Largo</option></select></div>
+          <div><label for="p-obj">Objetivo (precio)</label><input id="p-obj" type="number" step="any" inputmode="decimal"></div>
+          <div><label for="p-inv">Invalidacion (precio)</label><input id="p-inv" type="number" step="any" inputmode="decimal"></div>
+          <div><label for="p-cat">Categoria</label><select id="p-cat"></select></div>
+        </div>
+        <p class="hint" id="p-res"></p>
+        <div class="frow">
+          <button id="p-guardar">Guardar plan</button>
+          <button class="ghost" id="p-cancelar">Cancelar</button>
+          <span class="chg down" id="p-err"></span>
+        </div>
+      </div>
+
       <div id="pf-graf" aria-live="polite"></div>
 
       <section class="psec">
         <h2 id="pf-h">Posiciones abiertas</h2>
         <p class="rsub" id="pf-sub-ab">—</p>
+        <div id="pf-niveles"></div>
         <div id="pf-alerta"></div>
+        <div class="grupos" id="pf-grupos" role="group" aria-label="Filtrar por categoria"></div>
+        <div class="plazos" id="pf-plazos" role="group" aria-label="Filtrar por plazo"></div>
         <div class="filtros" id="pf-filtros">
           <button class="ghost" data-f="all" aria-pressed="true">Todas</button>
           <button class="ghost" data-f="verde" aria-pressed="false">En verde</button>
           <button class="ghost" data-f="rojo" aria-pressed="false">En rojo</button>
           <button class="ghost" data-f="compra" aria-pressed="false">Zona de compra</button>
           <button class="ghost" data-f="retro" aria-pressed="false">Esperar retroceso</button>
-          <button class="ghost" id="pf-agrupar" aria-pressed="false" title="Junta las compras del mismo activo en un solo renglon">Agrupar por activo</button>
+          <button class="ghost" id="pf-agrupar" aria-pressed="true" title="Junta las compras del mismo activo en un solo renglon">Agrupar por activo</button>
           <select id="pf-orden" aria-label="Ordenar las posiciones">
             <option value="pct">Mayor % de ganancia</option>
             <option value="pnl">Mayor PNL en dolares</option>
@@ -835,6 +937,7 @@ tfoot .lbl{text-align:left;font-weight:600;color:var(--soft);font-size:12.5px}
       <section class="psec">
         <h2>Posiciones cerradas</h2>
         <p class="rsub">Ordenadas de la venta mas reciente a la mas antigua. "Mercado vs. tu venta" compara el precio actual del mercado contra el precio al que vendiste: en verde si el mercado retrocedio (vendiste bien), en rojo si siguio subiendo sin ti.</p>
+        <div class="filtros"><button class="ghost" id="pf-agrupar-ce" aria-pressed="false" title="Junta las ventas del mismo activo en un solo renglon">Agrupar por activo</button></div>
         <div class="tablebox ptable cerradas compacta fuerte">
           <table>
             <thead><tr id="pf-th-ce">
@@ -892,7 +995,7 @@ tfoot .lbl{text-align:left;font-weight:600;color:var(--soft);font-size:12.5px}
   </section>
 
   <footer id="foot">
-    Apartado privado, protegido con PIN y guardado en el servidor: se ve igual desde cualquier dispositivo. Toca cualquier encabezado para ordenar por esa columna, usa los filtros para ver solo lo que te interesa y "Agrupar por activo" para juntar tus compras del mismo simbolo. La barrita bajo cada inversion es su peso en tu capital, en ambar cuando pasa del 18%. "Precio de mercado" es la cotizacion en vivo y se refresca cada minuto. La etiqueta junto a cada activo es la senal de 5 puntos del tablero; toca el simbolo para ver sus velas con tus compras (B) y ventas (S). Precios de CoinGecko y Yahoo Finance. No es asesoria financiera.
+    Apartado privado, protegido con PIN y guardado en el servidor: se ve igual desde cualquier dispositivo. Toca cualquier encabezado para ordenar por esa columna, usa los filtros para ver solo lo que te interesa y "Agrupar por activo" para juntar o separar tus compras del mismo simbolo. El porcentaje junto a Valor es lo que pesa hoy a precio de mercado, en ambar cuando el activo completo pasa del 18%. Los avisos de objetivo e invalidacion aparecen al abrir la pagina; no mandan notificaciones. "Precio de mercado" es la cotizacion en vivo y se refresca cada minuto. La etiqueta junto a cada activo es la senal de 5 puntos del tablero ("Debil" significa precio bajo su EMA 50, sin importar los puntos); toca el simbolo para ver sus velas con tus compras (B) y ventas (S). Precios de CoinGecko y Yahoo Finance. No es asesoria financiera.
   </footer>
 </div>
 
@@ -913,9 +1016,172 @@ function fmtPct(p){
 function fmtDate(iso){ try { return new Date(iso + "T12:00:00").toLocaleDateString("es-MX",{day:"numeric",month:"short",year:"numeric"}); } catch(e){ return iso || ""; } }
 
 var pf = { auth:false, pos:[], mov:[], px:{}, edit:null, medit:null, loading:false, pxForm:null, pxTimer:null, graf:null, grafTipo:"cripto", gtf:"1d", velas:null, sig:{},
-  ordAb:{k:"pct",dir:-1}, ordCe:{k:"fecha",dir:-1}, filtro:"all", agrupar:false, snap:[], vista:"tarjetas" };
+  ordAb:{k:"pct",dir:-1}, ordCe:{k:"fecha",dir:-1}, filtro:"all", agrupar:true, agruparCe:false, abiertos:{}, fCat:"", fPlazo:"", plan:null, planAuto:false,
+  snap:[], vista:"tarjetas" };
 
-try { var vg = localStorage.getItem("pf-vista"); if (vg === "tabla" || vg === "tarjetas") pf.vista = vg; } catch(e){}
+try { var vg = localStorage.getItem("pf-vista"); if (vg === "tabla" || vg === "tarjetas") pf.vista = vg; if (localStorage.getItem("pf-agrupar") === "no") pf.agrupar = false; } catch(e){}
+
+// ---------- categorias, plazo y plan ----------
+var PF_CATS = [["btc","BTC"],["grandes","Altcoins grandes"],["otras","Otras altcoins"],["memes","Memecoins"],["acciones","Acciones"]];
+var PF_PLAZOS = [["corto","Corto"],["mediano","Mediano"],["largo","Largo"],["sin","Sin definir"]];
+var PF_GRANDES = " ETH SOL BNB XRP ADA TRX AVAX LINK LTC BCH DOT TON SUI HBAR XLM HYPE ZEC XMR ";
+var PF_MEMES = " PEPE FARTCOIN WIF DOGE SHIB BONK FLOKI POPCAT TRUMP PENGU SPX BRETT MOG ";
+var PF_TOPE = 0.18;
+
+function pfNombre(lista, k){ for (var i=0;i<lista.length;i++) if (lista[i][0] === k) return lista[i][1]; return k; }
+function pfCatAuto(s, tipo){
+  if (tipo === "accion") return "acciones";
+  if (s === "BTC") return "btc";
+  if (PF_MEMES.indexOf(" " + s + " ") > -1) return "memes";
+  if (PF_GRANDES.indexOf(" " + s + " ") > -1) return "grandes";
+  return "otras";
+}
+// si cambiaste la categoria a mano, vale para todo el activo
+function pfCat(s, tipo){
+  var m = pf.pos.find(function(r){ return r.s === s && r.tipo === tipo && r.cat; });
+  return m ? m.cat : pfCatAuto(s, tipo);
+}
+function pfEstadoPlan(r, p){
+  if (p == null) return "";
+  if (r.invalidacion && p <= r.invalidacion) return "inv";
+  if (r.objetivo && p >= r.objetivo) return "obj";
+  return "";
+}
+// plan comun de varias compras; "mixto" si no coinciden
+function pfPlanComun(rows){
+  var o = { hay:false, mixto:false };
+  ["plazo","objetivo","invalidacion"].forEach(function(k){
+    var v0 = rows.length ? (rows[0][k] || null) : null, igual = true;
+    rows.forEach(function(r){ if (r[k]) o.hay = true; if ((r[k] || null) !== v0) igual = false; });
+    o[k] = igual ? v0 : null;
+    if (!igual) o.mixto = true;
+  });
+  return o;
+}
+function pfPlanHtml(rows, p){
+  var c = pfPlanComun(rows);
+  if (!c.hay) return '<div class="plan">Sin plan</div>';
+  if (c.mixto) return '<div class="plan">' + (c.plazo ? '<span class="pz">' + pfNombre(PF_PLAZOS, c.plazo) + '</span>' : '') + 'Plan distinto por compra</div>';
+  var e = pfEstadoPlan(c, p), d = function(n){ return p ? " (" + pctText(n / p - 1) + ")" : ""; };
+  return '<div class="plan">' +
+    (c.plazo ? '<span class="pz">' + pfNombre(PF_PLAZOS, c.plazo) + '</span>' : '') +
+    (c.objetivo ? '<span' + (e === "obj" ? ' class="hit">Objetivo alcanzado ' : '>Obj. ') + '<b>' + fmtPrice(c.objetivo) + '</b>' + (e === "obj" ? "" : d(c.objetivo)) + '</span>' : '') +
+    (c.invalidacion ? '<span' + (e === "inv" ? ' class="rota">Invalidacion rota ' : '>Inval. ') + '<b>' + fmtPrice(c.invalidacion) + '</b>' + (e === "inv" ? "" : d(c.invalidacion)) + '</span>' : '') +
+    '</div>';
+}
+function pfPlanMal(obj, inv){
+  if ((obj != null && obj <= 0) || (inv != null && inv <= 0)) return "Los niveles deben ser mayores a cero.";
+  if (obj != null && inv != null && inv >= obj) return "La invalidacion debe quedar por debajo del objetivo.";
+  return "";
+}
+function pfPonPlan(y, plazo, obj, inv){
+  delete y.plazo; delete y.objetivo; delete y.invalidacion;
+  if (plazo) y.plazo = plazo;
+  if (obj != null) y.objetivo = obj;
+  if (inv != null) y.invalidacion = inv;
+  return y;
+}
+
+function pfNiveles(ab){
+  var by = {};
+  ab.forEach(function(r){
+    var p = pfPx(r), e = pfEstadoPlan(r, p);
+    if (!e) return;
+    var niv = e === "obj" ? r.objetivo : r.invalidacion, k = e + r.tipo + r.s + niv;
+    var g = by[k] || (by[k] = { e:e, s:r.s, niv:niv, p:p, n:0, pnl:0 });
+    g.n++; g.pnl += r.cantidad * p - r.inversion;
+  });
+  var todos = Object.keys(by).map(function(k){ return by[k]; });
+  var caja = function(e, tit, cls){
+    var gs = todos.filter(function(g){ return g.e === e; });
+    if (!gs.length) return "";
+    return '<div class="nivel ' + cls + '"><b>' + tit + '</b><ul>' + gs.map(function(g){
+      return '<li><b>' + esc(g.s) + '</b>: tu nivel ' + fmtPrice(g.niv) + ', mercado ' + fmtPrice(g.p) + ' · ' +
+        g.n + (g.n === 1 ? " compra" : " compras") + ', ' + pfSign(g.pnl) + '</li>';
+    }).join("") + '</ul></div>';
+  };
+  $("pf-niveles").innerHTML = caja("inv", "Se rompio tu invalidacion", "rota") + caja("obj", "Llego a tu objetivo", "");
+}
+
+function pfGrupos(ab){
+  var tot = 0, cat = {}, pla = {};
+  var suma = function(o, k, inv, val){ var g = o[k] || (o[k] = { inv:0, val:0 }); g.inv += inv; g.val += val; };
+  ab.forEach(function(r){
+    var p = pfPx(r), val = p == null ? r.inversion : r.cantidad * p;
+    tot += val;
+    suma(cat, pfCat(r.s, r.tipo), r.inversion, val);
+    suma(pla, r.plazo || "sin", r.inversion, val);
+  });
+  if (pf.fCat && !cat[pf.fCat]) pf.fCat = "";
+  if (pf.fPlazo && !pla[pf.fPlazo]) pf.fPlazo = "";
+  var pc = function(v){ return tot > 0 ? v / tot * 100 : 0; };
+  $("pf-grupos").innerHTML = PF_CATS.filter(function(c){ return cat[c[0]]; }).map(function(c){
+    var g = cat[c[0]], w = pc(g.val);
+    return '<button class="gch" data-cat="' + c[0] + '" aria-pressed="' + (pf.fCat === c[0]) + '"><span class="gn"><span>' + c[1] + '</span><span>' + w.toFixed(1) + '%</span></span>' +
+      '<span class="bar"><i style="width:' + Math.min(100, w).toFixed(1) + '%"></i></span>' +
+      '<small><span>' + pfUsd(g.val) + '</span>' + (g.inv > 0 ? fmtPct(g.val / g.inv - 1) : "") + '</small></button>';
+  }).join("");
+  $("pf-plazos").innerHTML = ab.length ? 'Plazo ' + PF_PLAZOS.filter(function(c){ return pla[c[0]]; }).map(function(c){
+    return '<button class="ghost" data-plazo="' + c[0] + '" aria-pressed="' + (pf.fPlazo === c[0]) + '">' + c[1] + ' ' + pc(pla[c[0]].val).toFixed(0) + '%</button>';
+  }).join("") + (pla.sin ? '<span>Asigna plazo y niveles con el boton Plan de cada activo.</span>' : '') : "";
+}
+
+function pfPShow(s, tipo){
+  var rows = pf.pos.filter(function(r){ return r.s === s && r.tipo === tipo && r.estado !== "cerrada"; });
+  if (!rows.length) return;
+  pfFormHide(); pfMFormHide(); pfCFormHide();
+  var c = pfPlanComun(rows), q = 0, inv = 0;
+  rows.forEach(function(r){ q += r.cantidad; inv += r.inversion; });
+  pf.plan = { s:s, tipo:tipo, n:rows.length, q:q, inv:inv, p:pfPx(rows[0]), mixto:c.mixto };
+  $("p-tit").textContent = "Plan de " + s + (rows.length > 1 ? " — se aplica a tus " + rows.length + " compras abiertas" : "");
+  $("p-plazo").value = c.plazo || ""; $("p-obj").value = c.objetivo || ""; $("p-inv").value = c.invalidacion || "";
+  var man = pf.pos.find(function(r){ return r.s === s && r.tipo === tipo && r.cat; });
+  $("p-cat").innerHTML = '<option value="">Automatica (' + pfNombre(PF_CATS, pfCatAuto(s, tipo)) + ')</option>' +
+    PF_CATS.map(function(k){ return '<option value="' + k[0] + '">' + k[1] + '</option>'; }).join("");
+  $("p-cat").value = man ? man.cat : "";
+  $("p-err").textContent = "";
+  pfPRes();
+  $("pf-pform").classList.add("show");
+  $("pf-pform").scrollIntoView({block:"center", behavior:"smooth"});
+  $("p-plazo").focus({preventScroll:true});
+}
+function pfPHide(){ $("pf-pform").classList.remove("show"); pf.plan = null; }
+function pfPRes(){
+  var d = pf.plan; if (!d) return;
+  $("p-err").textContent = "";
+  var o = pfNum("p-obj"), i = pfNum("p-inv"), t = [];
+  t.push("Tu promedio " + fmtPrice(d.inv / d.q) + (d.p != null ? ", mercado " + fmtPrice(d.p) : "") + ".");
+  if (o) t.push("Si vendes todo en el objetivo: " + pfUsd(d.q * o - d.inv).replace("-","−") + ".");
+  if (i) t.push("Si vendes todo en la invalidacion: " + pfUsd(d.q * i - d.inv).replace("-","−") + ".");
+  if (d.mixto) t.push("Ahora tus compras tienen planes distintos; al guardar, todas quedan con este.");
+  $("p-res").textContent = t.join(" ");
+}
+function pfPSave(){
+  var d = pf.plan; if (!d) return;
+  var o = pfNum("p-obj"), i = pfNum("p-inv"), mal = pfPlanMal(o, i);
+  if (mal){ $("p-err").textContent = mal; return; }
+  var plazo = $("p-plazo").value, cat = $("p-cat").value;
+  var rows = pf.pos.map(function(x){
+    if (x.s !== d.s || x.tipo !== d.tipo) return x;
+    var y = Object.assign({}, x);
+    if (cat) y.cat = cat; else delete y.cat;
+    return y.estado === "cerrada" ? y : pfPonPlan(y, plazo, o, i);
+  });
+  pfPHide();
+  pfSave(rows);
+}
+// una compra nueva del mismo activo arranca con el plan que ya tenias
+function pfPlanHereda(){
+  if (pf.edit) return;
+  if (!pf.planAuto && ($("f-plazo").value || $("f-obj").value || $("f-invalida").value)) return;
+  var s = $("f-s").value.trim().toUpperCase(), tipo = $("f-tipo").value;
+  var rows = pf.pos.filter(function(r){ return r.s === s && r.tipo === tipo && r.estado !== "cerrada"; });
+  var c = pfPlanComun(rows), usa = rows.length > 0 && c.hay && !c.mixto;
+  $("f-plazo").value = usa && c.plazo || ""; $("f-obj").value = usa && c.objetivo || ""; $("f-invalida").value = usa && c.invalidacion || "";
+  pf.planAuto = usa;
+  $("f-planhint").hidden = !usa;
+  $("f-planhint").textContent = usa ? "Plan tomado de tus otras compras de " + s + "; cambialo si esta es distinta." : "";
+}
 
 function pfVistaAplica(){
   var tabla = pf.vista === "tabla";
@@ -1005,7 +1271,7 @@ function sgClase(l){ return "s" + l; }
 function sgPill(sim){
   var g = pf.sig[sim];
   if (!g) return "";
-  return '<span class="sg ' + sgClase(g.level) + '" title="' + esc(g.label) + ' · ' + g.pts + ' de 5 puntos">' + esc(g.label) + '</span>';
+  return '<span class="sg ' + sgClase(g.level) + '" title="' + g.pts + ' de 5 puntos. ' + (g.level === 0 ? "Debil porque el precio esta bajo su EMA 50, sin importar los puntos." : esc(g.label) + ": el precio esta sobre su EMA 50.") + '">' + esc(g.label) + ' ' + g.pts + '/5</span>';
 }
 
 function pfSave(rows, movs){
@@ -1036,6 +1302,11 @@ function pfFormShow(row){
   $("f-estado").value = row ? row.estado : "abierta";
   $("f-cierre").value = row && row.cierre ? row.cierre : "";
   $("f-fcierre").value = row && row.fechaCierre ? row.fechaCierre : "";
+  $("f-plazo").value = row && row.plazo || "";
+  $("f-obj").value = row && row.objetivo || "";
+  $("f-invalida").value = row && row.invalidacion || "";
+  pf.planAuto = false; $("f-planhint").hidden = true;
+  pfPHide();
   pf.fUlt = null;
   pf.pxForm = null;
   $("f-px").innerHTML = ""; $("f-pxv").innerHTML = "";
@@ -1096,11 +1367,17 @@ function pfFormSave(){
   if (!isFinite(cant) && isFinite(inv)) cant = inv / compra;
   if (!isFinite(inv) && isFinite(cant)) inv = cant * compra;
   if (!isFinite(cant) || cant <= 0){ pfMsg("Falta la cantidad o la inversion."); return; }
-  var row = {
+  var obj = pfNum("f-obj"), nivInv = pfNum("f-invalida"), mal = pfPlanMal(obj, nivInv);
+  if (mal){ pfMsg(mal); return; }
+  // al editar se conserva lo que el formulario no muestra (nota, categoria)
+  var prev = pf.edit ? pf.pos.find(function(r){ return r.id === pf.edit; }) : null;
+  var row = Object.assign({}, prev || {}, {
     id: pf.edit || ("p" + Date.now()),
     tipo: $("f-tipo").value, s: s, fecha: $("f-fecha").value,
     inversion: inv, cantidad: cant, compra: compra, estado: $("f-estado").value
-  };
+  });
+  delete row.cierre; delete row.fechaCierre;
+  pfPonPlan(row, $("f-plazo").value, obj, nivInv);
   if (row.estado === "cerrada"){
     var cv = parseFloat($("f-cierre").value);
     if (!isFinite(cv) || cv <= 0){ pfMsg("Falta el precio de venta."); return; }
@@ -1116,7 +1393,7 @@ function pfCerrar(id){
   var r = pf.pos.find(function(x){ return x.id === id; });
   if (!r) return;
   pf.cerrando = id;
-  pfFormHide(); pfMFormHide();
+  pfFormHide(); pfMFormHide(); pfPHide();
   $("c-tit").textContent = "Cerrar " + r.s + " — tienes " + pfExacto(r.cantidad) + " por " + pfUsd(r.inversion);
   $("c-cant").value = r.cantidad;
   $("c-cant").max = r.cantidad;
@@ -1240,10 +1517,12 @@ function pfRender(){
 
   $("pf-sub-ab").textContent = ab.length
     ? (pf.vista === "tabla" ? "Toca un encabezado para ordenar. " : "Verde claro: la posicion va ganando; rojo claro: va perdiendo. ") +
-      "La barrita bajo cada inversion es su peso en tu capital; la etiqueta junto al activo es la senal del tablero y el simbolo abre sus velas."
+      "El % junto a Valor es lo que pesa hoy, en ambar si el activo pasa del 18%. La etiqueta es la senal del tablero (Debil = bajo su EMA 50) y el simbolo abre sus velas."
     : "Todavia no hay posiciones abiertas.";
 
+  pfNiveles(ab);
   pfAlerta(ab);
+  pfGrupos(ab);
   pfTablaAb(ab);
   pfTablaCe(ce);
 
@@ -1389,37 +1668,61 @@ function pfMarcaTh(id, ord){
   });
 }
 
-function pfPeso(inv, capital){
+function pfPeso(val, capital, activo){
   if (!capital || capital <= 0) return "";
-  var p = inv / capital;
-  return '<div class="peso"><span class="bar' + (p >= 0.18 ? " alto" : "") + '"><i style="width:' + Math.min(100, p * 100).toFixed(1) + '%"></i></span>' +
+  var p = val / capital, alto = activo / capital >= PF_TOPE;
+  return '<div class="peso' + (alto ? " alto" : "") + '"' + (alto ? ' title="Este activo pesa ' + (activo / capital * 100).toFixed(1) + '% en total"' : '') + '><span class="bar' + (alto ? " alto" : "") + '"><i style="width:' + Math.min(100, p * 100).toFixed(1) + '%"></i></span>' +
     '<small>' + (p * 100).toFixed(1) + '%</small></div>';
 }
 
 function pfCnt(mostrados, total){
   $("pf-cnt").textContent = mostrados === total
-    ? total + (total === 1 ? " posicion" : " posiciones")
+    ? total + (pf.agrupar ? (total === 1 ? " activo" : " activos") : (total === 1 ? " posicion" : " posiciones"))
     : "mostrando " + mostrados + " de " + total;
+}
+
+function pfBotones(id){
+  return '<button class="ghost" data-act="cerrar" data-id="' + esc(id) + '">Cerrar</button>' +
+    '<button class="ghost" data-act="editar" data-id="' + esc(id) + '">Editar</button>' +
+    '<button class="ghost" data-act="borrar" data-id="' + esc(id) + '">Borrar</button>';
+}
+
+// renglon desplegado con cada compra del activo
+function pfCompras(f){
+  return '<tr class="det"><td colspan="10">' + f.filas.slice().sort(function(a,b){ return a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0; }).map(function(c){
+    return '<div class="cmp"><div><b>' + fmtDate(c.fecha) + '</b>' + pfPlanHtml([c.r], c.px) + '</div>' +
+      '<div class="cq">' + pfUsd(c.inversion) + ' <span class="muted">· ' + fmtPrice(c.cantidad) + ' a ' + fmtPrice(c.compra) + '</span></div>' +
+      '<div class="cp">' + pfSign(c.pnl) + ' ' + (c.pct == null ? "" : fmtPct(c.pct)) + '</div>' +
+      '<div class="pact">' + pfBotones(c.id) + '</div></div>';
+  }).join("") + '</td></tr>';
 }
 
 function pfTablaAb(ab){
   var filas = ab.map(function(r){
     var p = pfPx(r), val = p == null ? r.inversion : r.cantidad * p;
-    return { id:r.id, s:r.s, tipo:r.tipo, fecha:r.fecha, inversion:r.inversion, cantidad:r.cantidad,
+    return { id:r.id, r:r, s:r.s, tipo:r.tipo, fecha:r.fecha, inversion:r.inversion, cantidad:r.cantidad,
              compra:r.compra, px:p, valor:val, pnl: p == null ? null : val - r.inversion,
              pct: p == null ? null : (val - r.inversion) / r.inversion, n:1 };
   });
 
+  // el peso siempre es contra todo el portafolio, aunque haya un filtro puesto
+  var capital = 0, porActivo = {}, clave = function(f){ return f.tipo + ":" + f.s; };
+  filas.forEach(function(f){ capital += f.valor; porActivo[clave(f)] = (porActivo[clave(f)] || 0) + f.valor; });
+  var total = pf.agrupar ? Object.keys(porActivo).length : filas.length;
+
+  filas = filas.filter(function(f){
+    return (!pf.fCat || pfCat(f.s, f.tipo) === pf.fCat) && (!pf.fPlazo || (f.r.plazo || "sin") === pf.fPlazo);
+  });
+  filas.forEach(function(f){ f.filas = [f]; });
+
   if (pf.agrupar){
     var by = {};
-    filas.forEach(function(f){
-      var g = by[f.s];
-      if (!g){ by[f.s] = { id:null, s:f.s, tipo:f.tipo, fecha:f.fecha, inversion:0, cantidad:0, px:f.px, n:0 }; g = by[f.s]; }
-      g.inversion += f.inversion; g.cantidad += f.cantidad; g.n++;
-      if (f.fecha > g.fecha) g.fecha = f.fecha;
-    });
+    filas.forEach(function(f){ (by[clave(f)] = by[clave(f)] || []).push(f); });
     filas = Object.keys(by).map(function(k){
-      var g = by[k];
+      var fs = by[k];
+      if (fs.length === 1) return fs[0];
+      var g = { id:null, s:fs[0].s, tipo:fs[0].tipo, fecha:"", inversion:0, cantidad:0, px:fs[0].px, n:fs.length, filas:fs };
+      fs.forEach(function(f){ g.inversion += f.inversion; g.cantidad += f.cantidad; if (f.fecha > g.fecha) g.fecha = f.fecha; });
       g.compra = g.cantidad > 0 ? g.inversion / g.cantidad : 0;
       g.valor = g.px == null ? g.inversion : g.cantidad * g.px;
       g.pnl = g.px == null ? null : g.valor - g.inversion;
@@ -1428,8 +1731,6 @@ function pfTablaAb(ab){
     });
   }
 
-  var total = filas.length;
-  var capital = filas.reduce(function(a, f){ return a + f.inversion; }, 0);
   filas = filas.filter(function(f){ return pfPasaFiltro(f.pnl, f.s); });
   pfOrdena(filas, pf.ordAb);
   pfMarcaTh("pf-th-ab", pf.ordAb);
@@ -1437,30 +1738,32 @@ function pfTablaAb(ab){
 
   var tInv = 0, tVal = 0, tPnl = 0, hayPx = false;
   filas.forEach(function(f){ tInv += f.inversion; tVal += f.valor; if (f.pnl != null){ tPnl += f.pnl; hayPx = true; } });
-  $("pf-tot-ab").innerHTML = filas.length ? '<tr><td class="lbl cab">' + (filas.length === total ? "Total" : "Total filtrado") + '</td><td></td>' +
+  var filtrado = filas.length !== total || pf.fPlazo;
+  $("pf-tot-ab").innerHTML = filas.length ? '<tr><td class="lbl cab">' + (filtrado ? "Total filtrado" : "Total") + '</td><td></td>' +
     '<td data-l="Inversion">' + pfUsd(tInv) + '</td><td></td><td></td><td></td>' +
     '<td data-l="Valor">' + pfUsd(tVal) + '</td>' +
     '<td data-l="PNL">' + (hayPx ? pfSign(tPnl) : '<span class="muted">—</span>') + '</td>' +
     '<td data-l="%">' + (hayPx && tInv ? fmtPct(tPnl / tInv) : '<span class="muted">—</span>') + '</td><td></td></tr>' : "";
 
   $("pf-rows-ab").innerHTML = filas.length ? filas.map(function(f){
-    var tono = f.pnl == null ? "" : (f.pnl > 0 ? " pos" : f.pnl < 0 ? " neg" : "");
-    return '<tr class="' + tono.trim() + '"><td class="cab" style="text-align:left"><b class="sym" data-graf="' + esc(f.s) + '" data-gt="' + esc(f.tipo) + '">' + esc(f.s) + '</b>' + sgPill(f.s) +
+    var tono = f.pnl == null ? "" : (f.pnl > 0 ? "pos" : f.pnl < 0 ? "neg" : "");
+    var k = clave(f), exp = f.n > 1 && pf.abiertos[k];
+    var plan = pf.agrupar ? '<button class="ghost" data-act="plan" data-s="' + esc(f.s) + '" data-gt="' + esc(f.tipo) + '">Plan</button>' : '';
+    return '<tr class="' + tono + (exp ? " exp" : "") + '"><td class="cab" style="text-align:left"><b class="sym" data-graf="' + esc(f.s) + '" data-gt="' + esc(f.tipo) + '">' + esc(f.s) + '</b>' + sgPill(f.s) +
       (f.n > 1 ? '<span class="agr">' + f.n + ' compras</span>' : '') +
-      (f.tipo === "accion" ? ' <span class="muted">accion</span>' : '') + '</td>' +
-      '<td data-l="Fecha">' + fmtDate(f.fecha) + '</td>' +
-      '<td data-l="Inversion">' + pfUsd(f.inversion) + pfPeso(f.inversion, capital) + '</td>' +
+      (f.tipo === "accion" ? ' <span class="muted">accion</span>' : '') +
+      pfPlanHtml(f.filas.map(function(x){ return x.r; }), f.px) + '</td>' +
+      '<td data-l="' + (f.n > 1 ? "Ultima" : "Fecha") + '"><span style="white-space:nowrap">' + fmtDate(f.fecha) + '</span>' + '</td>' +
+      '<td data-l="Inversion">' + pfUsd(f.inversion) + '</td>' +
       '<td data-l="Cantidad">' + fmtPrice(f.cantidad) + '</td>' +
-      '<td data-l="Precio compra">' + fmtPrice(f.compra) + '</td>' +
+      '<td data-l="' + (f.n > 1 ? "Promedio" : "Precio compra") + '">' + fmtPrice(f.compra) + '</td>' +
       '<td data-l="Precio de mercado">' + (f.px == null ? '<span class="muted">—</span>' : '<span class="pxnow">' + fmtPrice(f.px) + '</span>') + '</td>' +
-      '<td data-l="Valor">' + (f.px == null ? '<span class="muted">—</span>' : pfUsd(f.valor)) + '</td>' +
+      '<td data-l="Valor">' + (f.px == null ? '<span class="muted">—</span>' : pfUsd(f.valor)) + pfPeso(f.valor, capital, porActivo[k]) + '</td>' +
       '<td data-l="PNL">' + pfSign(f.pnl) + '</td>' +
       '<td data-l="%">' + (f.pct == null ? '<span class="muted">—</span>' : fmtPct(f.pct)) + '</td>' +
-      '<td>' + (f.id == null
-        ? '<span class="muted" style="font-size:12px">agrupado</span>'
-        : '<div class="pact"><button class="ghost" data-act="cerrar" data-id="' + esc(f.id) + '">Cerrar</button>' +
-          '<button class="ghost" data-act="editar" data-id="' + esc(f.id) + '">Editar</button>' +
-          '<button class="ghost" data-act="borrar" data-id="' + esc(f.id) + '">Borrar</button></div>') + '</td></tr>';
+      '<td><div class="pact">' + (f.n > 1
+        ? '<button class="ghost" data-act="ver" data-k="' + esc(k) + '" aria-expanded="' + !!exp + '">' + (exp ? "Ocultar" : "Compras") + '</button>'
+        : pfBotones(f.id)) + plan + '</div></td></tr>' + (exp ? pfCompras(f) : "");
   }).join("") : '<tr><td colspan="10" class="muted" style="text-align:left">' +
       (total ? "Ninguna posicion cumple este filtro." : 'Sin posiciones abiertas. Pulsa "Agregar posicion".') + '</td></tr>';
 }
@@ -1473,7 +1776,7 @@ function pfTablaCe(ce){
              dif: p == null ? null : p / r.cierre - 1, n:1 };
   });
 
-  if (pf.agrupar){
+  if (pf.agruparCe){
     var by = {};
     filas.forEach(function(f){
       var g = by[f.s];
@@ -1911,8 +2214,24 @@ function pfRetro(ce){
 
 $("pf-entrar").addEventListener("click", pfLogin);
 $("pf-pin").addEventListener("keydown", function(e){ if (e.key === "Enter") pfLogin(); });
-$("pf-nueva").addEventListener("click", function(){ pfMFormHide(); pfCFormHide(); pfFormShow(null); });
-$("pf-movnueva").addEventListener("click", function(){ pfFormHide(); pfCFormHide(); pfMFormShow(null); });
+$("pf-nueva").addEventListener("click", function(){ pfMFormHide(); pfCFormHide(); pfPHide(); pfFormShow(null); });
+$("pf-movnueva").addEventListener("click", function(){ pfFormHide(); pfCFormHide(); pfPHide(); pfMFormShow(null); });
+$("p-guardar").addEventListener("click", pfPSave);
+$("p-cancelar").addEventListener("click", pfPHide);
+$("p-obj").addEventListener("input", pfPRes);
+$("p-inv").addEventListener("input", pfPRes);
+["f-plazo","f-obj","f-invalida"].forEach(function(id){ $(id).addEventListener("input", function(){ pf.planAuto = false; $("f-planhint").hidden = true; }); });
+$("pf-grupos").addEventListener("click", function(e){
+  var b = e.target.closest("[data-cat]"); if (!b) return;
+  var k = b.getAttribute("data-cat"); pf.fCat = pf.fCat === k ? "" : k; pfRender();
+});
+$("pf-plazos").addEventListener("click", function(e){
+  var b = e.target.closest("[data-plazo]"); if (!b) return;
+  var k = b.getAttribute("data-plazo"); pf.fPlazo = pf.fPlazo === k ? "" : k; pfRender();
+});
+$("pf-agrupar-ce").addEventListener("click", function(){
+  pf.agruparCe = !pf.agruparCe; this.setAttribute("aria-pressed", pf.agruparCe ? "true" : "false"); pfRender();
+});
 $("m-guardar").addEventListener("click", pfMFormSave);
 $("m-cancelar").addEventListener("click", pfMFormHide);
 $("m-tipo").addEventListener("change", pfMTipoToggle);
@@ -1952,8 +2271,8 @@ $("f-inv").addEventListener("input", function(){ pf.fUlt = "inv"; pfCalc(); });
 $("f-cant").addEventListener("input", function(){ pf.fUlt = "cant"; pfCalc(); });
 $("f-compra").addEventListener("input", pfCalc);
 $("f-s").addEventListener("input", pfPrecioDebounce);
-$("f-s").addEventListener("change", pfPrecioVivo);
-$("f-tipo").addEventListener("change", pfPrecioVivo);
+$("f-s").addEventListener("change", function(){ pfPlanHereda(); pfPrecioVivo(); });
+$("f-tipo").addEventListener("change", function(){ pfPlanHereda(); pfPrecioVivo(); });
 $("pf-graf").addEventListener("click", function(e){
   var c = e.target.closest("#g-cerrar");
   if (c){ pfCierraGrafica(); return; }
@@ -1978,6 +2297,8 @@ function pfClicks(e){
   if (act === "editar") pfFormShow(pf.pos.find(function(x){ return x.id === id; }));
   else if (act === "borrar") pfBorrar(id);
   else if (act === "cerrar") pfCerrar(id);
+  else if (act === "plan") pfPShow(b.getAttribute("data-s"), b.getAttribute("data-gt"));
+  else if (act === "ver"){ var kv = b.getAttribute("data-k"); pf.abiertos[kv] = !pf.abiertos[kv]; pfRender(); }
 }
 $("pf-rows-ab").addEventListener("click", pfClicks);
 $("pf-rows-ce").addEventListener("click", pfClicks);
@@ -2008,18 +2329,21 @@ $("pf-filtros").addEventListener("click", function(e){
   var b = e.target.closest("button[data-f]");
   if (b){
     pf.filtro = b.getAttribute("data-f");
+    if (pf.filtro === "all"){ pf.fCat = ""; pf.fPlazo = ""; }
     $("pf-filtros").querySelectorAll("button[data-f]").forEach(function(x){ x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
     pfRender();
     return;
   }
   if (e.target.closest("#pf-agrupar")){
     pf.agrupar = !pf.agrupar;
+    try { localStorage.setItem("pf-agrupar", pf.agrupar ? "si" : "no"); } catch(err){}
     $("pf-agrupar").setAttribute("aria-pressed", pf.agrupar ? "true" : "false");
     pfRender();
   }
 });
 setInterval(function(){ if (!document.hidden && pf.auth) pfLoad(); }, 60000);
 document.addEventListener("visibilitychange", function(){ if (!document.hidden && pf.auth) pfLoad(); });
+$("pf-agrupar").setAttribute("aria-pressed", pf.agrupar ? "true" : "false");
 pfVistaAplica();
 pfLoad();
 
