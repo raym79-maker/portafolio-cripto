@@ -32,7 +32,7 @@ Un solo archivo (`index.ts`) que corre con Bun y se sirve en Railway.
   cambiarla por activo (`cat`).
 - **Peso:** a valor de mercado y contra todo el portafolio. El ambar de 18% mira
   el activo completo, aunque la vista no este agrupada.
-- **Volver atras:** la etiqueta `version-anterior-2026-12-22` es lo que estaba en
+- **Volver atras:** la rama `version-anterior-2026-12-22` es lo que estaba en
   vivo antes de esto. Con el codigo viejo las posiciones se leen igual, pero al
   guardar cualquier cambio se pierden los campos del plan.
 
